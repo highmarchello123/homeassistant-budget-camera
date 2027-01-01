@@ -1,0 +1,66 @@
+blueprint:
+  name: Budget camera – motion alert on your phone
+  description: >-
+    Sends a snapshot from the camera to your phone when motion is detected. Made for cheap
+    cameras that do not report motion themselves (use an FFmpeg Motion sensor, see the guide).
+  domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    motion_sensor:
+      name: Motion sensor
+      selector:
+        entity:
+          filter:
+            domain: binary_sensor
+    camera:
+      name: Camera
+      selector:
+        entity:
+          filter:
+            domain: camera
+    phone:
+      name: Phone (Home Assistant app)
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+    only_if:
+      name: Only if (optional)
+      description: For example, only when nobody is at home.
+      default: []
+      selector:
+        condition:
+    cooldown:
+      name: Pause before the next alert
+      default: 90
+      selector:
+        number:
+          min: 10
+          max: 3600
+          unit_of_measurement: seconds
+
+variables:
+  camera: !input camera
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input motion_sensor
+    from: "off"
+    to: "on"
+
+conditions: !input only_if
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: Motion detected
+    message: "At {{ now().strftime('%H:%M') }}"
+    data:
+      image: "/api/camera_proxy/{{ camera }}"
+  - delay:
+      seconds: !input cooldown
